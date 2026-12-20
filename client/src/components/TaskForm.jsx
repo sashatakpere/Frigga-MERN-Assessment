@@ -9,7 +9,7 @@ const blankTask = {
   status: 'Pending',
 };
 
-function TaskForm({ open, task, onClose, onSave }) {
+function TaskForm({ open, task, onClose, onSave, saving = false, error = '' }) {
   const [form, setForm] = useState(blankTask);
 
   useEffect(() => {
@@ -47,9 +47,10 @@ function TaskForm({ open, task, onClose, onSave }) {
             <h2 id="task-form-title">{task ? 'Edit task' : 'Create a task'}</h2>
             <p>{task ? 'A few changes can make all the difference.' : 'Break your goals into manageable steps.'}</p>
           </div>
-          <button type="button" className="icon-button" aria-label="Close form" onClick={onClose}><Icon name="close" /></button>
+          <button type="button" className="icon-button" aria-label="Close form" onClick={onClose} disabled={saving}><Icon name="close" /></button>
         </div>
         <form className="task-form" onSubmit={submitForm}>
+          {error && <p className="request-error form-error" role="alert">{error}</p>}
           <label className="form-field">
             <span>Task title <b>*</b></span>
             <input name="title" value={form.title} onChange={updateField} maxLength="120" placeholder="e.g. Prepare project proposal" required autoFocus />
@@ -77,9 +78,9 @@ function TaskForm({ open, task, onClose, onSave }) {
             </select>
           </label>
           <div className="form-actions">
-            <button type="button" className="button button--outline" onClick={onClose}>Cancel</button>
-            <button type="submit" className="button button--primary">
-              <Icon name={task ? 'check' : 'plus'} size={17} />{task ? 'Save changes' : 'Create task'}
+            <button type="button" className="button button--outline" onClick={onClose} disabled={saving}>Cancel</button>
+            <button type="submit" className="button button--primary" disabled={saving}>
+              <Icon name={task ? 'check' : 'plus'} size={17} />{saving ? 'Saving…' : task ? 'Save changes' : 'Create task'}
             </button>
           </div>
         </form>

@@ -1,6 +1,20 @@
 import Icon from './Icon.jsx';
 
-function TaskList({ tasks, onEdit, onDelete, onAddTask }) {
+function TaskList({ tasks, onEdit, onDelete, onAddTask, loading, error, onRetry }) {
+  if (loading) {
+    return <div className="request-state" role="status"><span className="loading-spinner" />Loading your tasks…</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="request-state request-state--error" role="alert">
+        <h3>We couldn’t load your tasks</h3>
+        <p>{error}</p>
+        <button className="button button--outline" onClick={onRetry}>Try again</button>
+      </div>
+    );
+  }
+
   if (tasks.length === 0) {
     return (
       <div className="empty-state">

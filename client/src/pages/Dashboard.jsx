@@ -1,20 +1,40 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import Sidebar from '../components/Sidebar.jsx';
 import SummaryCard from '../components/SummaryCard.jsx';
 import TaskForm from '../components/TaskForm.jsx';
 import TaskList from '../components/TaskList.jsx';
 import TaskToolbar from '../components/TaskToolbar.jsx';
+import { createTask, deleteTask as removeTask, getTasks, updateTask } from '../services/taskService.js';
 
-const initialTasks = [
-  { id: '1', title: 'Finalize brand guidelines', description: 'Review the final color palette and typography with the design team.', dateValue: '2026-12-22', dueDate: 'Today', priority: 'High', status: 'In Progress' },
-  { id: '2', title: 'Prepare monthly report', description: 'Gather key metrics and prepare the December performance overview.', dateValue: '2026-12-24', dueDate: 'Dec 24, 2026', priority: 'Medium', status: 'Pending' },
-  { id: '3', title: 'Review homepage wireframes', description: 'Share feedback on the latest homepage explorations.', dateValue: '2026-12-26', dueDate: 'Dec 26, 2026', priority: 'Low', status: 'Completed' },
-  { id: '4', title: 'Schedule team planning', description: 'Set up the kickoff for next month’s roadmap and priorities.', dateValue: '2026-12-29', dueDate: 'Dec 29, 2026', priority: 'Medium', status: 'Pending' },
-];
+function formatDueDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Invalid date';
+
+  const today = new Date();
+  if (date.toDateString() === today.toDateString()) return 'Today';
+  return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
+}
+
+function mapTask(task) {
+  const dateValue = new Date(task.dueDate).toISOString().slice(0, 10);
+  return {
+    id: task._id,
+    title: task.title,
+    description: task.description || '',
+    dateValue,
+    dueDate: formatDueDate(task.dueDate),
+    priority: task.priority,
+    status: task.status,
+  };
+}
 
 function Dashboard() {
-  const [tasks, setTasks] = useState(initialTasks);
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [mutationError, setMutationError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [activeView, setActiveView] = useState('dashboard');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -23,12 +43,29 @@ function Dashboard() {
   const [editingTask, setEditingTask] = useState(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  const filteredTasks = useMemo(() => tasks.filter((task) => {
-    const matchesSearch = task.title.toLowerCase().includes(search.trim().toLowerCase());
-    const matchesStatus = statusFilter === 'All' || task.status === statusFilter;
-    const matchesPriority = priorityFilter === 'All' || task.priority === priorityFilter;
-    return matchesSearch && matchesStatus && matchesPriority;
-  }), [tasks, search, statusFilter, priorityFilter]);
+  const loadTasks = useCallback(async (signal) => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const result = await getTasks({ search, status: statusFilter, priority: priorityFilter, signal });
+      setTasks(result.map(mapTask));
+    } catch (error) {
+      if (error.name !== 'AbortError') setLoadError(error.message);
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, [search, statusFilter, priorityFilter]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => loadTasks(controller.signal), 250);
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [loadTasks]);
+
+  const filteredTasks = useMemo(() => tasks, [tasks]);
 
   const total = tasks.length;
   const pending = tasks.filter((task) => task.status === 'Pending').length;
@@ -38,35 +75,42 @@ function Dashboard() {
 
   function openCreateForm() {
     setEditingTask(null);
+    setMutationError('');
     setFormOpen(true);
   }
 
   function openEditForm(task) {
     setEditingTask(task);
+    setMutationError('');
     setFormOpen(true);
   }
 
-  function saveTask(values) {
-    const formattedDate = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric' })
-      .format(new Date(`${values.dueDate}T12:00:00`));
-
-    if (editingTask) {
-      setTasks((current) => current.map((task) => task.id === editingTask.id
-        ? { ...task, ...values, dueDate: formattedDate, dateValue: values.dueDate }
-        : task));
-    } else {
-      setTasks((current) => [{
-        id: crypto.randomUUID(),
-        ...values,
-        dueDate: formattedDate,
-        dateValue: values.dueDate,
-      }, ...current]);
+  async function saveTask(values) {
+    setSaving(true);
+    setMutationError('');
+    try {
+      if (editingTask) {
+        await updateTask(editingTask.id, values);
+      } else {
+        await createTask(values);
+      }
+      setFormOpen(false);
+      await loadTasks();
+    } catch (error) {
+      setMutationError(error.message);
+    } finally {
+      setSaving(false);
     }
-    setFormOpen(false);
   }
 
-  function deleteTask(id) {
-    setTasks((current) => current.filter((task) => task.id !== id));
+  async function deleteTask(id) {
+    setMutationError('');
+    try {
+      await removeTask(id);
+      await loadTasks();
+    } catch (error) {
+      setMutationError(error.message);
+    }
   }
 
   return (
@@ -124,8 +168,17 @@ function Dashboard() {
               priority={priorityFilter}
               onPriorityChange={setPriorityFilter}
             />
-            <TaskList tasks={filteredTasks} onEdit={openEditForm} onDelete={deleteTask} onAddTask={openCreateForm} />
-            {filteredTasks.length > 0 && (
+            {mutationError && !formOpen && <div className="request-error mutation-error" role="alert">{mutationError}</div>}
+            <TaskList
+              tasks={filteredTasks}
+              onEdit={openEditForm}
+              onDelete={deleteTask}
+              onAddTask={openCreateForm}
+              loading={loading}
+              error={loadError}
+              onRetry={() => loadTasks()}
+            />
+            {!loading && !loadError && filteredTasks.length > 0 && (
               <div className="task-list-footer">
                 <span>Showing <strong>{filteredTasks.length}</strong> of <strong>{tasks.length}</strong> tasks</span>
                 <span className="footer-note"><Icon name="spark" size={15} /> You’re making great progress</span>
@@ -140,6 +193,8 @@ function Dashboard() {
         task={editingTask}
         onClose={() => setFormOpen(false)}
         onSave={saveTask}
+        saving={saving}
+        error={mutationError}
       />
     </div>
   );

@@ -123,6 +123,64 @@ test('combines title search, status, and priority filters', async () => {
   assert.equal(result.body.data[0].title, 'Release project report');
 });
 
+test('allows the configured Vite origin to make CORS preflight requests', async () => {
+  const response = await fetch(`${baseUrl}/api/tasks`, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'http://localhost:5173',
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'content-type',
+    },
+  });
+
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+  assert.match(response.headers.get('access-control-allow-methods'), /POST/);
+  assert.match(response.headers.get('access-control-allow-headers'), /Content-Type/i);
+});
+
+test('allows an origin configured in CLIENT_ORIGIN', async () => {
+  const originalClientOrigin = process.env.CLIENT_ORIGIN;
+  process.env.CLIENT_ORIGIN = 'http://localhost:5173, http://localhost:5174';
+
+  try {
+    const response = await fetch(`${baseUrl}/api/tasks`, {
+      headers: { Origin: 'http://localhost:5174' },
+    });
+
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('access-control-allow-origin'), 'http://localhost:5174');
+  } finally {
+    if (originalClientOrigin === undefined) {
+      delete process.env.CLIENT_ORIGIN;
+    } else {
+      process.env.CLIENT_ORIGIN = originalClientOrigin;
+    }
+  }
+});
+
+test('does not grant CORS access to a disallowed origin', async () => {
+  const response = await fetch(`${baseUrl}/api/tasks`, {
+    headers: { Origin: 'https://untrusted.example' },
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('access-control-allow-origin'), null);
+});
+
+test('rejects preflight requests from a disallowed origin', async () => {
+  const response = await fetch(`${baseUrl}/api/tasks`, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'https://untrusted.example',
+      'Access-Control-Request-Method': 'POST',
+    },
+  });
+
+  assert.equal(response.status, 403);
+  assert.equal(response.headers.get('access-control-allow-origin'), null);
+});
+
 test('returns 400 for invalid task input and filters', async () => {
   const missingRequired = await request(
     '/api/tasks',

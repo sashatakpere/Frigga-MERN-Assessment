@@ -230,13 +230,13 @@ Code0 assisted with implementation throughout TaskFlow's development. I independ
 - **Outcome:** Configured frontend origins could communicate with the backend, with automated tests covering CORS behavior.
 
 ## Screenshots / Demo
-- **Dashboard
+### Dashboard:
 <img width="1887" height="915" alt="image" src="https://github.com/user-attachments/assets/6e88b88d-04ba-44f6-8e65-75bc6dd197c0" />
 
-- **create task:
+### Create Task:
 <img width="635" height="698" alt="image" src="https://github.com/user-attachments/assets/757a07d3-8217-492b-95bc-42adfe4469b9" />
 
-- **Edit Task:
+### Edit Task:
 <img width="633" height="683" alt="image" src="https://github.com/user-attachments/assets/43310321-f052-460a-ae30-6da419787ca8" />
 
 

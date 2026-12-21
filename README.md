@@ -194,3 +194,41 @@ The checked-in backend test script is `node --test`. During recent development, 
 - The “Dashboard” and “All Tasks” navigation entries show the same task collection.
 - No deployment or hosting configuration is documented or assumed.
 - MongoDB must be set up and configured by each user; the application does not provision a database.
+
+## AI Development Experience – Code0
+
+Code0 assisted with implementation throughout TaskFlow's development. I independently checked the resulting application and workflows rather than claiming to have manually written all generated code.
+
+### Backend CRUD API
+
+- **Code0 helped with:** Implementing Express CRUD endpoints, request validation, error handling, combined title/status/priority filters, and integration tests.
+- **I independently verified:** CRUD operations, search and filter behavior, invalid inputs, and MongoDB persistence using Thunder Client.
+- **Outcome:** The task API was implemented and the backend test suite passed.
+
+### Vite React frontend setup
+
+- **Code0 helped with:** Scaffolding the React/Vite client, organizing frontend folders, and configuring `VITE_API_URL` and the required dependencies.
+- **I independently verified:** Installing dependencies, starting the Vite development server, and building the production frontend.
+- **Outcome:** The frontend foundation was ready for dashboard development.
+
+### Responsive dashboard UI
+
+- **Code0 helped with:** Building the TaskFlow dashboard with reusable React components and mock task data.
+- **I independently verified:** Dashboard rendering and the task interface before connecting it to the backend.
+- **Outcome:** The responsive dashboard UI was in place before API integration.
+
+### Frontend–backend integration
+
+- **Code0 helped with:** Replacing mock/local task operations with Express API calls and adding loading, error, and empty states.
+- **I independently verified:** Creating, editing, deleting, searching, and filtering tasks through the browser.
+- **Outcome:** The dashboard was connected to the backend task API.
+
+### CORS debugging
+
+- **Code0 helped with:** Investigating frontend origin configuration, fixing CORS handling, and adding automated CORS tests.
+- **I independently verified:** The frontend/backend connection and the automated CORS tests.
+- **Outcome:** Configured frontend origins could communicate with the backend, with automated tests covering CORS behavior.
+
+## Screenshots / Demo
+
+> **Placeholder:** Application screenshots or a demonstration link will be added here before submission.
